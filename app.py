@@ -18,9 +18,36 @@ st.markdown(
 if "history" not in st.session_state:
     st.session_state.history = []
 
+PO_PAIRS = [
+    # أزواج رئيسية وتقاطعية (OTC + عادي)
+    "EUR/USD OTC", "GBP/USD OTC", "USD/JPY OTC", "USD/CHF OTC", "AUD/USD OTC",
+    "USD/CAD OTC", "NZD/USD OTC", "EUR/GBP OTC", "EUR/JPY OTC", "GBP/JPY OTC",
+    "EUR/CHF OTC", "EUR/AUD OTC", "EUR/CAD OTC", "EUR/NZD OTC", "GBP/CHF OTC",
+    "GBP/AUD OTC", "GBP/CAD OTC", "GBP/NZD OTC", "AUD/JPY OTC", "AUD/CAD OTC",
+    "AUD/CHF OTC", "AUD/NZD OTC", "CAD/JPY OTC", "CAD/CHF OTC", "CHF/JPY OTC",
+    "NZD/JPY OTC", "NZD/CAD OTC", "NZD/CHF OTC",
+    # أزواج إقليمية وناشئة شائعة في OTC
+    "USD/BRL OTC", "USD/ARS OTC", "USD/CLP OTC", "USD/COP OTC", "USD/MXN OTC",
+    "USD/MYR OTC", "USD/PHP OTC", "USD/SGD OTC", "USD/THB OTC", "USD/IDR OTC",
+    "USD/INR OTC", "USD/PKR OTC", "USD/BDT OTC", "USD/NGN OTC", "USD/ZAR OTC",
+    "USD/TRY OTC", "USD/EGP OTC", "USD/CNH OTC", "USD/SAR OTC", "USD/AED OTC",
+    "USD/QAR OTC", "USD/KWD OTC", "USD/JOD OTC", "EUR/TRY OTC",
+    # أزواج فورية (بدون OTC)
+    "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD",
+    "NZD/USD", "EUR/GBP", "EUR/JPY", "GBP/JPY", "AUD/CAD", "AUD/CHF",
+    "CHF/JPY", "USD/BRL", "USD/ARS", "USD/CLP", "USD/MXN", "USD/CNH",
+    # خيار مخصص
+    "زوج مخصص (اكتب يدوياً)",
+]
+
 col_pair, col_mode = st.columns(2)
 with col_pair:
-    pair = st.text_input("الزوج (اختياري)", value="USD/MYR OTC")
+    selected_pair = st.selectbox("اختر الزوج من قائمة بوكت أوبشن", PO_PAIRS, index=0)
+    if selected_pair == "زوج مخصص (اكتب يدوياً)":
+        pair = st.text_input("اكتب اسم الزوج", value="USD/RUB OTC").strip() or "CUSTOM OTC"
+    else:
+        pair = selected_pair
+
 with col_mode:
     mode = st.selectbox(
         "شرط الدخول",
