@@ -1,75 +1,142 @@
 import streamlit as st
-import requests
-import base64
-from PIL import Image
-import io
 
-st.set_page_config(page_title="Pocket Option Pro Signal", page_icon="🎯", layout="centered")
+st.set_page_config(
+    page_title="محلل إشارات MACD + RSI + CCI",
+    page_icon="📊",
+    layout="centered",
+)
 
-st.markdown("<h1 style='text-align: center; color: #00CC66;'>🎯 محلل صفقات بوكت أوبشن الاحترافي</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align: center; color: #888;'>برنامج جديد ومستقر لتحليل الشارت واستخراج التوصيات بدقة</p>", unsafe_allow_html=True)
+st.markdown(
+    "<h1 style='text-align: center;'>🎯 محلل إشارات المؤشرات الثلاثة</h1>",
+    unsafe_allow_html=True,
+)
+st.markdown(
+    "<p style='text-align: center;'>الشمعة: <b>M10 (10 دقائق)</b> | مدة الصفقة: <b>00:02:30</b></p>",
+    unsafe_allow_html=True,
+)
 
-api_key = st.text_input("🔑 أدخل مفتاح Google Gemini API Key الخاص بك:", type="password")
-uploaded_file = st.file_uploader("📂 اختر صورة الشارت (منصة بوكت أوبشن):", type=["jpg", "jpeg", "png"])
+if "history" not in st.session_state:
+    st.session_state.history = []
 
-if uploaded_file is not None:
-    image = Image.open(uploaded_file)
-    st.image(image, caption="الشارت المرفوع", use_column_width=True)
+col_pair, col_mode = st.columns(2)
+with col_pair:
+    pair = st.text_input("الزوج (اختياري)", value="USD/MYR OTC")
+with col_mode:
+    mode = st.selectbox(
+        "شرط الدخول",
+        [
+            "توافق كامل (3 من 3 مؤشرات)",
+            "أغلبية (2 من 3 بدون تعارض)",
+        ],
+    )
 
-if st.button("🚀 ابدأ تحليل الصفقة الآن", type="primary"):
-    if not api_key:
-        st.error("⚠️ الرجاء إدخال مفتاح الـ API أولاً.")
-    elif not uploaded_file:
-        st.error("⚠️ الرجاء رفع صورة الشارت أولاً.")
+st.markdown("### 1) مؤشر MACD (12, 26, 9)")
+c1, c2 = st.columns(2)
+with c1:
+    macd_dir = st.selectbox("اتجاه الخطوط / الأسهم", ["هبوط ⬇️", "صعود ⬆️", "عرضي ↔️"], key="macd_dir")
+with c2:
+    macd_zero = st.selectbox("الموقع بالنسبة لخط الصفر", ["تحت خط الصفر (-)", "فوق خط الصفر (+)"], key="macd_zero")
+
+st.markdown("### 2) مؤشر RSI (14)")
+c3, c4 = st.columns(2)
+with c3:
+    rsi_dir = st.selectbox("اتجاه السهم", ["هبوط ⬇️", "صعود ⬆️", "عرضي ↔️"], key="rsi_dir")
+with c4:
+    rsi_zone = st.selectbox(
+        "المنطقة (70 / 50 / 30)",
+        ["قرب 50", "قرب/فوق 70 (تشبع شرائي)", "قرب/تحت 30 (تشبع بيعي)"],
+        key="rsi_zone",
+    )
+
+st.markdown("### 3) مؤشر CCI (20)")
+c5, c6 = st.columns(2)
+with c5:
+    cci_dir = st.selectbox("اتجاه السهم", ["هبوط ⬇️", "صعود ⬆️", "عرضي ↔️"], key="cci_dir")
+with c6:
+    cci_zone = st.selectbox(
+        "المنطقة (100 / -100 / -200)",
+        ["بين -100 و +100", "فوق +100", "تحت -100"],
+        key="cci_zone",
+    )
+
+btn_col1, btn_col2 = st.columns([2, 1])
+with btn_col1:
+    analyze_btn = st.button("توليد إشارة الصفقة (00:02:30)", use_container_width=True, type="primary")
+with btn_col2:
+    clear_btn = st.button("مسح السجل", use_container_width=True)
+
+if clear_btn:
+    st.session_state.history = []
+    st.rerun()
+
+if analyze_btn:
+    dirs = [macd_dir, rsi_dir, cci_dir]
+    up_count = sum(1 for d in dirs if d.startswith("صعود"))
+    down_count = sum(1 for d in dirs if d.startswith("هبوط"))
+
+    signal = "WAIT"
+    confidence = 50
+    reasons = []
+
+    if mode.startswith("توافق كامل"):
+        if down_count == 3:
+            signal = "PUT"
+            confidence = 76
+            reasons.append("توافق كامل للأسهم الثلاثة نحو الهبوط.")
+        elif up_count == 3:
+            signal = "CALL"
+            confidence = 76
+            reasons.append("توافق كامل للأسهم الثلاثة نحو الصعود.")
+        else:
+            reasons.append(f"الأسهم غير متوافقة بالكامل (صعود: {up_count} | هبوط: {down_count}).")
     else:
-        with st.spinner("🔄 جاري إرسال الشارت ومعالجة التحليل الفني..."):
-            try:
-                buffered = io.BytesIO()
-                image.save(buffered, format="JPEG")
-                img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
-                
-                # استخدام النموذج المتوافق تماماً مع الاتصال المباشر للصور
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-pro-vision:generateContent?key={api_key}"
-                
-                headers = {'Content-Type': 'application/json'}
-                
-                payload = {
-                    "contents": [{
-                        "parts": [
-                            {
-                                "text": (
-                                    "أنت خبير محترف ومحلل مالي لمنصة بوكت أوبشن (Pocket Option). "
-                                    "قم بتحليل الشارت المرفق بدقة متناهية. أعطني النتيجة بالتنسيق التالي:\n"
-                                    "1. التوصية: (CALL لشراء صعوداً 🟢 أو PUT لبيع هبوطاً 🔴)\n"
-                                    "2. مدة الصفقة المناسبة: (مثلاً: دقيقة أو دقيقتان)\n"
-                                    "3. السبب الفني باختصار شديد ومبسط."
-                                )
-                            },
-                            {
-                                "inline_data": {
-                                    "mime_type": "image/jpeg",
-                                    "data": img_str
-                                }
-                            }
-                        ]
-                    }]
-                }
-                
-                response = requests.post(url, json=payload, headers=headers)
-                result = response.json()
-                
-                if response.status_code == 200:
-                    try:
-                        ai_text = result['candidates'][0]['content']['parts'][0]['text']
-                        st.success("✅ تمت عملية التحليل بنجاح!")
-                        st.markdown("---")
-                        st.markdown("### 📊 نتيجة التوصية:")
-                        st.markdown(ai_text)
-                    except Exception as parse_err:
-                        st.error(f"خطأ في قراءة الرد: {parse_err} | الرد: {result}")
-                else:
-                    error_message = result.get('error', {}).get('message', 'خطأ غير معروف')
-                    st.error(f"❌ خطأ من الخادم (رمز {response.status_code}): {error_message}")
-                    
-            except Exception as e:
-                st.error(f"حدث خطأ في الاتصال: {e}")
+        if down_count >= 2 and up_count == 0:
+            signal = "PUT"
+            confidence = 66
+            reasons.append("أغلبية هابطة واضحة دون تعارض صاعد.")
+        elif up_count >= 2 and down_count == 0:
+            signal = "CALL"
+            confidence = 66
+            reasons.append("أغلبية صاعدة واضحة دون تعارض هابط.")
+        else:
+            reasons.append("تضارب بين المؤشرات؛ الأفضل تجنب الصفقة.")
+
+    if signal == "PUT" and macd_zero.startswith("تحت"):
+        confidence += 4
+    if signal == "CALL" and macd_zero.startswith("فوق"):
+        confidence += 4
+    if signal == "PUT" and ("70" in rsi_zone or "+100" in cci_zone):
+        confidence += 3
+    if signal == "CALL" and ("30" in rsi_zone or "-100" in cci_zone):
+        confidence += 3
+    confidence = min(confidence, 85)
+
+    st.divider()
+    if signal == "PUT":
+        st.error(f"📉 إشارة هبوط (بيع / PUT) — توافق تقديري: {confidence}%")
+    elif signal == "CALL":
+        st.success(f"📈 إشارة صعود (شراء / CALL) — توافق تقديري: {confidence}%")
+    else:
+        st.warning("⏸️ انتظار (عدم دخول) — التوافق غير كافٍ")
+
+    st.write(f"**الزوج:** {pair} | **الشمعة:** M10 | **مدة الصفقة:** 00:02:30")
+    st.write("**التحليل:** " + " ".join(reasons))
+
+    st.session_state.history.insert(
+        0,
+        {
+            "الزوج": pair,
+            "الإشارة": signal,
+            "التوافق": "-" if signal == "WAIT" else f"{confidence}%",
+            "MACD": f"{macd_dir} / {macd_zero}",
+            "RSI": rsi_dir,
+            "CCI": cci_dir,
+        },
+    )
+    st.session_state.history = st.session_state.history[:10]
+
+if st.session_state.history:
+    st.markdown("### سجل آخر 10 إشارات")
+    st.dataframe(st.session_state.history, use_container_width=True)
+
+st.caption("تنبيه: هذه الأداة لتنظيم قراءة المؤشرات الثلاثة فقط ولا تضمن نتيجة الصفقة في أسواق OTC.")
